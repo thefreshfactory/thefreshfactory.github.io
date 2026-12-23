@@ -74,7 +74,7 @@
     if (!(navigator.mediaDevices && navigator.mediaDevices.getUserMedia)) { start(); return; }
     status(T('Allow the microphone when your browser asks (only the first time).', 'Permita el micrófono cuando el navegador lo pida (solo la primera vez).'), false);
     navigator.mediaDevices.getUserMedia({ audio: true }).then(function (st) { st.getTracks().forEach(function (t) { t.stop(); }); start(); })
-      .catch(function (e) { status(e && e.name === 'NotFoundError' ? T('No microphone was found.', 'No se encontró un micrófono.') : BLOCKED, false); $('again').hidden = false; });
+      .catch(function (e) { var n = e && e.name; status(n === 'NotFoundError' ? T('No microphone was found.', 'No se encontró un micrófono.') : n === 'NotReadableError' ? T('Another program is using the microphone. Close it and press Speak again.', 'Otro programa está usando el micrófono. Ciérrelo y presione Hablar otra vez.') : n === 'NotAllowedError' || n === 'SecurityError' ? BLOCKED : T('Microphone error: ', 'Error del micrófono: ') + n, false); $('again').hidden = false; });
   }
   $('again').onclick = ask;
   try { navigator.permissions.query({ name: 'microphone' }).then(function (p) { p.onchange = function () { if (p.state === 'granted' && !rec) ask(); }; }); } catch (e) {}
