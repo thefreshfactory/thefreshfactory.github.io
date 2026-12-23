@@ -14,6 +14,7 @@
   @keyframes p{0%{box-shadow:0 0 0 0 rgba(139,220,58,.6)}100%{box-shadow:0 0 0 28px rgba(139,220,58,0)}}
   #dot.off{background:#475569}
   #status{font-weight:700;font-size:22px}
+  @media (max-height:320px){main{gap:8px;padding:10px}#dot{width:44px;height:44px}#status{font-size:16px}#text{font-size:14px;min-height:1.4em}button{font-size:14px;padding:8px 16px}}
   #text{min-height:2.8em;max-width:520px;color:#cbd5e1}
   button{font:700 18px system-ui,sans-serif;padding:14px 26px;border-radius:999px;border:0;background:#8bdc3a;color:#0b1020;cursor:pointer}
   button.ghost{background:transparent;color:#eef2ff;border:2px solid #475569}
@@ -37,6 +38,7 @@
   document.documentElement.lang = es ? 'es' : 'en';
   $('close').textContent = T('Close', 'Cerrar'); $('again').textContent = T('Speak again', 'Hablar otra vez'); $('send').textContent = T('Send', 'Enviar');
   var SR = window.SpeechRecognition || window.webkitSpeechRecognition, final = '', rec = null;
+  function tell(st) { if (window.opener && target) try { window.opener.postMessage({ type: 'tff-voice-state', state: st }, target); } catch (e) {} }
   function status(s, on) { $('status').textContent = s; $('dot').className = on ? 'on' : 'off'; }
   function done() { setTimeout(function () { window.close(); }, 700); }
   function deliver(text) {
@@ -52,14 +54,14 @@
     $('again').hidden = true; $('send').hidden = true; final = ''; $('text').textContent = '';
     if (!SR) { status(T('This browser has no built-in speech. Use Chrome, Edge or Safari.', 'Este navegador no tiene voz integrada. Use Chrome, Edge o Safari.'), false); return; }
     rec = new SR(); rec.lang = es ? 'es-MX' : 'en-US'; rec.interimResults = true; rec.continuous = false; rec.maxAlternatives = 1;
-    rec.onstart = function () { status(T('Listening… speak now', 'Escuchando… hable ahora'), true); };
+    rec.onstart = function () { tell('listening'); status(T('Listening… speak now', 'Escuchando… hable ahora'), true); };
     rec.onresult = function (e) {
       var interim = ''; for (var i = e.resultIndex; i < e.results.length; i++) { if (e.results[i].isFinal) final += e.results[i][0].transcript; else interim += e.results[i][0].transcript; }
       $('text').textContent = (final + ' ' + interim).trim();
     };
     rec.onerror = function (e) {
       var n = e && e.error;
-      if (n === 'not-allowed' || n === 'service-not-allowed') status(BLOCKED, false);
+      if (n === 'not-allowed' || n === 'service-not-allowed') { tell('blocked'); status(BLOCKED, false); }
       else if (n === 'no-speech') status(T('I did not hear anything.', 'No escuché nada.'), false);
       else if (n !== 'aborted') status(T('Voice stopped: ', 'La voz se detuvo: ') + n, false);
       $('again').hidden = false;
@@ -74,7 +76,7 @@
     if (!(navigator.mediaDevices && navigator.mediaDevices.getUserMedia)) { start(); return; }
     status(T('Allow the microphone when your browser asks (only the first time).', 'Permita el micrófono cuando el navegador lo pida (solo la primera vez).'), false);
     navigator.mediaDevices.getUserMedia({ audio: true }).then(function (st) { st.getTracks().forEach(function (t) { t.stop(); }); start(); })
-      .catch(function (e) { var n = e && e.name; status(n === 'NotFoundError' ? T('No microphone was found.', 'No se encontró un micrófono.') : n === 'NotReadableError' ? T('Another program is using the microphone. Close it and press Speak again.', 'Otro programa está usando el micrófono. Ciérrelo y presione Hablar otra vez.') : n === 'NotAllowedError' || n === 'SecurityError' ? BLOCKED : T('Microphone error: ', 'Error del micrófono: ') + n, false); $('again').hidden = false; });
+      .catch(function (e) { var n = e && e.name; status(n === 'NotFoundError' ? T('No microphone was found.', 'No se encontró un micrófono.') : n === 'NotReadableError' ? T('Another program is using the microphone. Close it and press Speak again.', 'Otro programa está usando el micrófono. Ciérrelo y presione Hablar otra vez.') : n === 'NotAllowedError' || n === 'SecurityError' ? (tell('blocked'), BLOCKED) : T('Microphone error: ', 'Error del micrófono: ') + n, false); $('again').hidden = false; });
   }
   $('again').onclick = ask;
   try { navigator.permissions.query({ name: 'microphone' }).then(function (p) { p.onchange = function () { if (p.state === 'granted' && !rec) ask(); }; }); } catch (e) {}
