@@ -1,0 +1,75 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<meta name="robots" content="noindex">
+<title>TFF Voice</title>
+<link rel="icon" href="favicon-32.png">
+<style>
+  html,body{margin:0;height:100%;background:#0b1020;color:#eef2ff;font:18px/1.4 system-ui,-apple-system,Segoe UI,Roboto,sans-serif}
+  main{min-height:100%;display:flex;flex-direction:column;align-items:center;justify-content:center;gap:18px;padding:24px;box-sizing:border-box;text-align:center}
+  #dot{width:96px;height:96px;border-radius:50%;background:#8bdc3a;box-shadow:0 0 0 0 rgba(139,220,58,.6)}
+  #dot.on{animation:p 1.2s infinite}
+  @keyframes p{0%{box-shadow:0 0 0 0 rgba(139,220,58,.6)}100%{box-shadow:0 0 0 28px rgba(139,220,58,0)}}
+  #dot.off{background:#475569}
+  #status{font-weight:700;font-size:22px}
+  #text{min-height:2.8em;max-width:520px;color:#cbd5e1}
+  button{font:700 18px system-ui,sans-serif;padding:14px 26px;border-radius:999px;border:0;background:#8bdc3a;color:#0b1020;cursor:pointer}
+  button.ghost{background:transparent;color:#eef2ff;border:2px solid #475569}
+  .row{display:flex;gap:12px;flex-wrap:wrap;justify-content:center}
+</style>
+</head>
+<body>
+<main>
+  <div id="dot" aria-hidden="true"></div>
+  <div id="status" role="status" aria-live="polite">Starting…</div>
+  <div id="text" aria-live="polite"></div>
+  <div class="row"><button id="again" hidden>Speak again</button><button id="send" hidden>Send</button><button id="close" class="ghost">Close</button></div>
+</main>
+<script>
+(function () {
+  var h = location.hash.slice(1).split('.'), es = h[0] === 'es', target = '';
+  try { target = decodeURIComponent(h.slice(1).join('.')); } catch (e) {}
+  if (!/^https:\/\/[a-z0-9-]+-script\.googleusercontent\.com$/.test(target)) target = '';
+  var T = function (en, sp) { return es ? sp : en; };
+  var $ = function (id) { return document.getElementById(id); };
+  document.documentElement.lang = es ? 'es' : 'en';
+  $('close').textContent = T('Close', 'Cerrar'); $('again').textContent = T('Speak again', 'Hablar otra vez'); $('send').textContent = T('Send', 'Enviar');
+  var SR = window.SpeechRecognition || window.webkitSpeechRecognition, final = '', rec = null;
+  function status(s, on) { $('status').textContent = s; $('dot').className = on ? 'on' : 'off'; }
+  function done() { setTimeout(function () { window.close(); }, 700); }
+  function deliver(text) {
+    text = String(text || '').trim().slice(0, 500); if (!text) return;
+    if (window.opener && target) {
+      try { window.opener.postMessage({ type: 'tff-voice', text: text }, target); status(T('Sent to the app.', 'Enviado a la app.'), false); done(); return; } catch (e) {}
+    }
+    status(T('Copy this into the app:', 'Copie esto en la app:'), false); $('text').textContent = text;
+  }
+  $('close').onclick = function () { if (rec) try { rec.abort(); } catch (e) {} window.close(); };
+  $('send').onclick = function () { deliver(final || $('text').textContent); };
+  $('again').onclick = start;
+  function start() {
+    $('again').hidden = true; $('send').hidden = true; final = ''; $('text').textContent = '';
+    if (!SR) { status(T('This browser has no built-in speech. Use Chrome, Edge or Safari.', 'Este navegador no tiene voz integrada. Use Chrome, Edge o Safari.'), false); return; }
+    rec = new SR(); rec.lang = es ? 'es-MX' : 'en-US'; rec.interimResults = true; rec.continuous = false; rec.maxAlternatives = 1;
+    rec.onstart = function () { status(T('Listening… speak now', 'Escuchando… hable ahora'), true); };
+    rec.onresult = function (e) {
+      var interim = ''; for (var i = e.resultIndex; i < e.results.length; i++) { if (e.results[i].isFinal) final += e.results[i][0].transcript; else interim += e.results[i][0].transcript; }
+      $('text').textContent = (final + ' ' + interim).trim();
+    };
+    rec.onerror = function (e) {
+      var n = e && e.error;
+      if (n === 'not-allowed' || n === 'service-not-allowed') status(T('Microphone blocked. Click the icon left of the address bar, set Microphone to Allow, then press Speak again.', 'Micrófono bloqueado. Haga clic en el icono a la izquierda de la dirección, permita el micrófono y presione Hablar otra vez.'), false);
+      else if (n === 'no-speech') status(T('I did not hear anything.', 'No escuché nada.'), false);
+      else if (n !== 'aborted') status(T('Voice stopped: ', 'La voz se detuvo: ') + n, false);
+      $('again').hidden = false;
+    };
+    rec.onend = function () { rec = null; if (final.trim()) deliver(final); else { $('again').hidden = false; if ($('text').textContent) $('send').hidden = false; } };
+    try { rec.start(); } catch (e) { status(T('Could not start the microphone.', 'No se pudo iniciar el micrófono.'), false); $('again').hidden = false; }
+  }
+  start();
+})();
+</script>
+</body>
+</html>
