@@ -48,7 +48,6 @@
   }
   $('close').onclick = function () { if (rec) try { rec.abort(); } catch (e) {} window.close(); };
   $('send').onclick = function () { deliver(final || $('text').textContent); };
-  $('again').onclick = start;
   function start() {
     $('again').hidden = true; $('send').hidden = true; final = ''; $('text').textContent = '';
     if (!SR) { status(T('This browser has no built-in speech. Use Chrome, Edge or Safari.', 'Este navegador no tiene voz integrada. Use Chrome, Edge o Safari.'), false); return; }
@@ -60,7 +59,7 @@
     };
     rec.onerror = function (e) {
       var n = e && e.error;
-      if (n === 'not-allowed' || n === 'service-not-allowed') status(T('Microphone blocked. Click the icon left of the address bar, set Microphone to Allow, then press Speak again.', 'Micrófono bloqueado. Haga clic en el icono a la izquierda de la dirección, permita el micrófono y presione Hablar otra vez.'), false);
+      if (n === 'not-allowed' || n === 'service-not-allowed') status(BLOCKED, false);
       else if (n === 'no-speech') status(T('I did not hear anything.', 'No escuché nada.'), false);
       else if (n !== 'aborted') status(T('Voice stopped: ', 'La voz se detuvo: ') + n, false);
       $('again').hidden = false;
@@ -68,7 +67,18 @@
     rec.onend = function () { rec = null; if (final.trim()) deliver(final); else { $('again').hidden = false; if ($('text').textContent) $('send').hidden = false; } };
     try { rec.start(); } catch (e) { status(T('Could not start the microphone.', 'No se pudo iniciar el micrófono.'), false); $('again').hidden = false; }
   }
-  start();
+  var BLOCKED = T('The microphone is blocked. Click the lock icon left of the address bar, set Microphone to Allow. If it is already allowed, open Windows Settings > Privacy & security > Microphone and turn on access for your browser.',
+    'El micrófono está bloqueado. Haga clic en el candado a la izquierda de la dirección y permita el micrófono. Si ya está permitido, abra Configuración de Windows > Privacidad y seguridad > Micrófono y active el acceso para su navegador.');
+  function ask() {
+    if (!SR) { start(); return; }
+    if (!(navigator.mediaDevices && navigator.mediaDevices.getUserMedia)) { start(); return; }
+    status(T('Allow the microphone when your browser asks (only the first time).', 'Permita el micrófono cuando el navegador lo pida (solo la primera vez).'), false);
+    navigator.mediaDevices.getUserMedia({ audio: true }).then(function (st) { st.getTracks().forEach(function (t) { t.stop(); }); start(); })
+      .catch(function (e) { status(e && e.name === 'NotFoundError' ? T('No microphone was found.', 'No se encontró un micrófono.') : BLOCKED, false); $('again').hidden = false; });
+  }
+  $('again').onclick = ask;
+  try { navigator.permissions.query({ name: 'microphone' }).then(function (p) { p.onchange = function () { if (p.state === 'granted' && !rec) ask(); }; }); } catch (e) {}
+  ask();
 })();
 </script>
 </body>
